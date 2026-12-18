@@ -1,0 +1,683 @@
+<title>Personal Trainer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="Anteprima interattiva dell'app Personal Trainer: inserisci età, peso, obiettivo, giorni di allenamento e attrezzatura e ottieni un piano settimanale in palestra e un piano alimentare con ricette e porzioni. Simula le schermate iOS dentro un telefono, con allenamenti, dieta e progressi.">
+<style>
+  :root {
+    /* Palette iOS chiara: sfondo grigio gruppo, superfici bianche, accento verde */
+    --bg: #f2f2f7;
+    --surface: #ffffff;
+    --group: #e9e9ef;
+    --fg: #111318;
+    --fg2: #4b5563;
+    --muted: #6b7280;
+    --line: #e3e3e8;
+    --accent: #17b06b;
+    --accent-strong: #128a54;
+    --accent-soft: rgba(23, 176, 107, .12);
+    --danger: #d92d20;
+    --kcal: #e07b00;
+    --prot: #d92d20;
+    --carb: #2563eb;
+    --fat: #7c3aed;
+    --green: #1a9c5b;
+    --page-pad: 16px;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+         background: radial-gradient(circle at 30% 15%, #e8f5ee, #cfd6df); color: var(--fg);
+         font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; padding: 14px 16px; }
+  .hint { font-size: 12.5px; color: #55606e; max-width: 460px; text-align: center; line-height: 1.35; }
+  .phone { width: 390px; height: 844px; max-height: calc(100vh - 70px); background: var(--bg); border-radius: 46px; border: 10px solid #1c1c1e;
+           box-shadow: 0 30px 60px rgba(0,0,0,.28); overflow: hidden; position: relative; display: flex; flex-direction: column; }
+  @media (max-width: 470px) {
+    .hint { display: none; }
+    body { padding: 0; gap: 0; justify-content: flex-start; background: var(--bg); overflow: hidden; }
+    .phone { width: 100%; height: 100%; max-height: none; border-radius: 0; border: none; box-shadow: none; }
+  }
+  .statusbar { height: 40px; display: flex; align-items: center; justify-content: space-between; padding: 0 26px; font-weight: 600; font-size: 13px; flex: 0 0 auto; background: var(--bg); }
+  .content { flex: 1 1 auto; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .tabbar { flex: 0 0 auto; display: none; background: rgba(249,249,249,.97); border-top: 1px solid #d8d8dc; padding: 6px 0 10px; }
+  .tab { flex: 1; text-align: center; font-size: 10px; color: #8e8e93; cursor: pointer; border: none; background: none; font-family: inherit; padding: 0; }
+  .tab.active { color: var(--accent); font-weight: 700; }
+  .tab .ico { font-size: 20px; display: block; line-height: 1.25; }
+  .page { padding: 6px max(var(--page-pad), env(safe-area-inset-left, 0px)) 26px max(var(--page-pad), env(safe-area-inset-right, 0px)); }
+  .navtitle { font-size: 30px; font-weight: 800; margin: 2px 0 10px; }
+  .card { background: var(--surface); border-radius: 16px; padding: 14px 16px; margin-bottom: 12px; box-shadow: 0 1px 0 rgba(0,0,0,.03); }
+  .cardtitle { margin: 0 0 8px; font-size: 17px; }
+  .sub { color: var(--muted); font-size: 13px; line-height: 1.35; }
+  .cap { color: var(--muted); font-size: 12px; }
+  .uppercase { text-transform: uppercase; font-size: 11px; font-weight: 700; letter-spacing: .4px; }
+  .accent { color: var(--accent); }
+  .btn { display: block; width: 100%; border: none; border-radius: 12px; padding: 12px; font-size: 16px; font-weight: 700; cursor: pointer; background: #e7e7ec; color: var(--fg); margin-top: 8px; font-family: inherit; }
+  .btn.primary { background: var(--accent); color: #fff; }
+  .btn.bordered { background: var(--surface); border: 1px solid var(--line); color: var(--fg); font-weight: 600; font-size: 15px; }
+  .btn.danger { color: var(--danger); }
+  .field { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid #d1d5db; font-size: 15px; margin-top: 4px; background: var(--surface); color: var(--fg); font-family: inherit; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+  .chip { font-size: 11px; font-weight: 600; padding: 4px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--accent-strong); }
+  .stats { display: flex; margin: 6px 0; }
+  .stat { flex: 1; min-width: 0; text-align: center; }
+  .stat .v { font-weight: 800; font-size: 17px; line-height: 1.2; }
+  .stat .t { font-size: 11px; color: var(--muted); }
+  .choice { display: flex; width: 100%; gap: 10px; align-items: center; text-align: left; padding: 10px 12px; border-radius: 12px; border: none; background: var(--bg); margin-top: 6px; cursor: pointer; font: inherit; color: var(--fg); }
+  .choice.sel { background: rgba(23,176,107,.14); }
+  .choice .tt { font-weight: 600; font-size: 14px; }
+  .choice .st { font-size: 12px; color: var(--muted); }
+  .seg { display: flex; background: #e5e5ea; border-radius: 10px; padding: 2px; margin-top: 6px; }
+  .seg button { flex: 1; border: none; background: none; padding: 8px 4px; border-radius: 8px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; color: var(--fg); }
+  .seg button.on { background: var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .mealrow { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); cursor: pointer; }
+  .info3 { display: flex; gap: 6px; margin: 8px 0; }
+  .info3 > div { flex: 1; min-width: 0; background: var(--bg); border-radius: 10px; padding: 8px 4px; text-align: center; }
+  .info3 .v { font-weight: 700; font-size: 14px; }
+  .info3 .t { font-size: 10px; color: var(--muted); }
+  .backbar { display: flex; align-items: center; padding: 4px max(12px, env(safe-area-inset-left, 0px)) 0; }
+  .backbtn { border: none; background: none; color: var(--accent); font-size: 16px; font-weight: 600; cursor: pointer; padding: 8px 4px; font-family: inherit; }
+  .step { display: flex; gap: 10px; align-items: flex-start; margin-top: 8px; }
+  .num { width: 22px; height: 22px; border-radius: 50%; background: rgba(23,176,107,.15); color: var(--accent-strong); font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: 0 0 22px; }
+  .badge { font-size: 11px; font-weight: 700; padding: 4px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--accent-strong); white-space: nowrap; }
+  .toast { position: absolute; left: 50%; bottom: 78px; transform: translateX(-50%); background: #1c1c1e; color: #fff; padding: 8px 14px; border-radius: 99px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; white-space: nowrap; z-index: 5; }
+  .toast.show { opacity: .92; }
+  .green { color: var(--green); }
+  .chev { color: #b0b0b8; }
+</style>
+
+<div class="hint">Anteprima web dell'app <b>Personal Trainer</b> — simulazione delle schermate iOS. I dati restano solo in questo browser.</div>
+<div class="phone">
+  <div class="statusbar"><span>9:41</span><span>●●● 5G ▮</span></div>
+  <div class="content" id="scroller"></div>
+  <div class="tabbar" id="tabbar"></div>
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+const EXERCISES = [{"id": "squat_bilanciere", "nome": "Squat con bilanciere", "slot": "squat", "gruppo": "Gambe e glutei", "attrezzatura": "palestra", "descrizione": "In piedi con il bilanciere appoggiato sulle spalle, scendi piegando anche e ginocchia come per sederti, poi risali spingendo con i piedi.", "consiglio": "Schiena dritta, peso sui talloni. Inizia con il bilanciere vuoto o un carico leggero: prima la tecnica, poi il peso.", "aTempo": false}, {"id": "goblet_squat", "nome": "Goblet squat con manubrio", "slot": "squat", "gruppo": "Gambe e glutei", "attrezzatura": "manubri", "descrizione": "Tieni un manubrio davanti al petto con entrambe le mani, scendi in accosciata tenendo il busto dritto e risali.", "consiglio": "Ginocchia in linea con i piedi, non far crollare la schiena in avanti.", "aTempo": false}, {"id": "squat_corpo_libero", "nome": "Squat a corpo libero", "slot": "squat", "gruppo": "Gambe e glutei", "attrezzatura": "corpoLibero", "descrizione": "In piedi con i piedi alla larghezza delle spalle, scendi come per sederti su una sedia immaginaria e risali.", "consiglio": "Scendi fino a quando le cosce sono parallele al pavimento, se riesci senza inarcare la schiena.", "aTempo": false}, {"id": "stacco_rumeno_bilanciere", "nome": "Stacco rumeno con bilanciere", "slot": "hinge", "gruppo": "Femorali e glutei", "attrezzatura": "palestra", "descrizione": "In piedi con il bilanciere davanti alle cosce, spingi il bacino indietro facendo scendere il bilanciere lungo le gambe, poi torna su stringendo i glutei.", "consiglio": "Schiena sempre dritta, ginocchia morbide. Carico leggero e movimento lento.", "aTempo": false}, {"id": "stacco_rumeno_manubri", "nome": "Stacco rumeno con manubri", "slot": "hinge", "gruppo": "Femorali e glutei", "attrezzatura": "manubri", "descrizione": "Con un manubrio per mano davanti alle cosce, porta il bacino indietro facendo scendere i manubri lungo le gambe e risali.", "consiglio": "Non staccare la schiena dal bacino: senti l'allungamento dietro le cosce.", "aTempo": false}, {"id": "ponte_glutei", "nome": "Ponte glutei a terra", "slot": "hinge", "gruppo": "Glutei e femorali", "attrezzatura": "corpoLibero", "descrizione": "Sdraiato sulla schiena con le ginocchia piegate e i piedi a terra, alza il bacino fino a formare una linea tra spalle e ginocchia, poi scendi.", "consiglio": "Spingi con i talloni e stringi i glutei in alto; non inarcare la zona lombare.", "aTempo": false}, {"id": "hip_thrust_divano", "nome": "Hip thrust su panca o divano", "slot": "hinge", "gruppo": "Glutei e femorali", "attrezzatura": "corpoLibero", "descrizione": "Appoggia la parte alta della schiena sul bordo di un divano o di una panca, piedi a terra, e alza il bacino fino a portare il corpo in linea.", "consiglio": "Mento verso il petto e glutei stretti nel punto più alto.", "aTempo": false}, {"id": "affondi_manubri", "nome": "Affondi camminati con manubri", "slot": "affondi", "gruppo": "Gambe e glutei", "attrezzatura": "manubri", "descrizione": "Con un manubrio per mano, fai un passo avanti e scendi fino a portare la coscia posteriore quasi parallela al pavimento, poi risali.", "consiglio": "Busto verticale, ginocchio anteriore sopra il piede. Carichi leggeri all'inizio.", "aTempo": false}, {"id": "affondi_corpo_libero", "nome": "Affondi a corpo libero", "slot": "affondi", "gruppo": "Gambe e glutei", "attrezzatura": "corpoLibero", "descrizione": "Fai un passo avanti, scendi piegando entrambe le ginocchia e risali spingendo con la gamba davanti. Alterna destra e sinistra.", "consiglio": "Se perdi l'equilibrio, appoggia una mano a un muro o a una sedia.", "aTempo": false}, {"id": "panca_piana", "nome": "Panca piana con bilanciere", "slot": "forzaPetto", "gruppo": "Petto", "attrezzatura": "palestra", "descrizione": "Sdraiato sulla panca, impugna il bilanciere poco più largo delle spalle, abbassalo al petto con controllo e spingi verso l'alto.", "consiglio": "Sempre con qualcuno che ti assiste o con le sicurezze. Carico leggero e discesa lenta.", "aTempo": false}, {"id": "chest_press", "nome": "Chest press alla macchina", "slot": "forzaPetto", "gruppo": "Petto", "attrezzatura": "palestra", "descrizione": "Seduto alla macchina, spingi le maniglie in avanti finché le braccia sono quasi distese, poi torna lentamente.", "consiglio": "Regola il sedile all'altezza giusta e non bloccare i gomiti con uno scatto.", "aTempo": false}, {"id": "distensioni_manubri", "nome": "Distensioni su panca con manubri", "slot": "forzaPetto", "gruppo": "Petto", "attrezzatura": "manubri", "descrizione": "Sdraiato su una panca con un manubrio per mano, spingi verso l'alto partendo all'altezza del petto e torna giù con controllo.", "consiglio": "Gomiti a circa 45 gradi rispetto al busto, discesa lenta.", "aTempo": false}, {"id": "piegamenti_ginocchia", "nome": "Piegamenti sulle ginocchia", "slot": "forzaPetto", "gruppo": "Petto e braccia", "attrezzatura": "corpoLibero", "descrizione": "In appoggio su mani e ginocchia, con il corpo in linea dalle ginocchia alla testa, abbassa il petto verso il pavimento e risali.", "consiglio": "Mani poco più larghe delle spalle, addome contratto per non inarcare la schiena.", "aTempo": false}, {"id": "push_up_completi", "nome": "Push-up completi", "slot": "forzaPetto", "gruppo": "Petto e braccia", "attrezzatura": "corpoLibero", "descrizione": "In posizione di plank sulle mani, abbassa il petto fino quasi a terra mantenendo il corpo rigido e risali.", "consiglio": "Se la forma peggiora, finisci la serie sulle ginocchia.", "aTempo": false}, {"id": "lat_machine", "nome": "Lat machine", "slot": "dorsoVerticale", "gruppo": "Schiena", "attrezzatura": "palestra", "descrizione": "Seduto alla macchina, tira la barra verso la parte alta del petto piegando i gomiti, poi risali lentamente.", "consiglio": "Non dondolare il busto: tira con la schiena, non solo con le braccia.", "aTempo": false}, {"id": "rematore_un_manubrio", "nome": "Rematore con un manubrio", "slot": "dorsoVerticale", "gruppo": "Schiena", "attrezzatura": "manubri", "descrizione": "Appoggia una mano e un ginocchio su una panca, con l'altra mano tira il manubrio verso l'anca e abbassalo lentamente.", "consiglio": "Schiena piatta come un tavolo, non ruotare il busto.", "aTempo": false}, {"id": "superman", "nome": "Superman a terra", "slot": "dorsoVerticale", "gruppo": "Schiena", "attrezzatura": "corpoLibero", "descrizione": "Sdraiato a pancia in giù, alza contemporaneamente braccia e gambe di qualche centimetro, trattieni un secondo e abbassa.", "consiglio": "Movimento piccolo e controllato: non serve alzarsi tanto.", "aTempo": false}, {"id": "rematore_bilanciere", "nome": "Rematore con bilanciere", "slot": "dorsoOrizzontale", "gruppo": "Schiena", "attrezzatura": "palestra", "descrizione": "Con busto inclinato in avanti e schiena dritta, tira il bilanciere verso l'addome e abbassalo lentamente.", "consiglio": "Ginocchia morbide, schiena piatta, carico leggero e movimento pulito.", "aTempo": false}, {"id": "rematore_manubri", "nome": "Rematore con due manubri", "slot": "dorsoOrizzontale", "gruppo": "Schiena", "attrezzatura": "manubri", "descrizione": "Con busto inclinato in avanti e schiena dritta, tira entrambi i manubri verso l'addome e abbassali lentamente.", "consiglio": "Gomiti vicini al corpo, non inarcare la schiena.", "aTempo": false}, {"id": "rematore_invertito", "nome": "Rematore invertito al tavolo", "slot": "dorsoOrizzontale", "gruppo": "Schiena", "attrezzatura": "corpoLibero", "descrizione": "Sotto un tavolo robusto o una sbarra bassa, afferra il bordo, tieni il corpo in linea e tirati su fino a portare il petto vicino al bordo.", "consiglio": "Corpo rigido come un plank e discesa lenta.", "aTempo": false}, {"id": "lento_manubri", "nome": "Lento in piedi con manubri", "slot": "spalle", "gruppo": "Spalle", "attrezzatura": "manubri", "descrizione": "Con un manubrio per mano all'altezza delle spalle, spingi verso l'alto finché le braccia sono quasi distese e torna giù.", "consiglio": "Addome contratto, non inarcare la schiena. Carichi leggeri.", "aTempo": false}, {"id": "lento_macchina", "nome": "Lento alla macchina", "slot": "spalle", "gruppo": "Spalle", "attrezzatura": "palestra", "descrizione": "Seduto alla macchina, spingi le maniglie verso l'alto e torna lentamente alla posizione di partenza.", "consiglio": "Schiena appoggiata allo schienale, movimento fluido.", "aTempo": false}, {"id": "pike_push_up", "nome": "Pike push-up", "slot": "spalle", "gruppo": "Spalle", "attrezzatura": "corpoLibero", "descrizione": "In posizione di push-up con il bacino alto (a V rovesciata), abbassa la testa verso il pavimento e risali spingendo con le braccia.", "consiglio": "Movimento controllato; se è troppo difficile, appoggia le ginocchia.", "aTempo": false}, {"id": "alzate_laterali", "nome": "Alzate laterali con manubri", "slot": "spalleLaterali", "gruppo": "Spalle", "attrezzatura": "manubri", "descrizione": "In piedi con un manubrio per mano lungo i fianchi, alza le braccia di lato fino all'altezza delle spalle e abbassale lentamente.", "consiglio": "Carichi molto leggeri: conta la tecnica, non il peso.", "aTempo": false}, {"id": "curl_manubri", "nome": "Curl con manubri", "slot": "bicipiti", "gruppo": "Bicipiti", "attrezzatura": "manubri", "descrizione": "In piedi con un manubrio per mano, porta i pesi verso le spalle piegando solo i gomiti e abbassali lentamente.", "consiglio": "Gomiti fermi ai fianchi, non dondolare il busto.", "aTempo": false}, {"id": "curl_bilanciere", "nome": "Curl con bilanciere", "slot": "bicipiti", "gruppo": "Bicipiti", "attrezzatura": "palestra", "descrizione": "Impugna il bilanciere con le mani a larghezza spalle, piega i gomiti portandolo verso le spalle e abbassalo lentamente.", "consiglio": "Carico leggero e gomiti vicini al busto.", "aTempo": false}, {"id": "push_down", "nome": "Push-down ai cavi", "slot": "tricipiti", "gruppo": "Tricipiti", "attrezzatura": "palestra", "descrizione": "Con i gomiti vicini al busto e la corda o la barra impugnata, distendi le braccia verso il basso e torna lentamente.", "consiglio": "Solo gli avambracci si muovono, i gomiti restano fermi.", "aTempo": false}, {"id": "estensioni_sopra_testa", "nome": "Estensioni sopra la testa con manubrio", "slot": "tricipiti", "gruppo": "Tricipiti", "attrezzatura": "manubri", "descrizione": "Tieni un manubrio con entrambe le mani sopra la testa e piega i gomiti portandolo dietro la nuca, poi distendi le braccia.", "consiglio": "Gomiti rivolti in avanti, schiena stabile, carico leggero.", "aTempo": false}, {"id": "dip_sedia", "nome": "Dip su panca o sedia", "slot": "tricipiti", "gruppo": "Tricipiti", "attrezzatura": "corpoLibero", "descrizione": "Con le mani sul bordo di una sedia e il bacino davanti, piega i gomiti abbassando il corpo e risali spingendo con le braccia.", "consiglio": "Sedia stabile contro il muro, gomiti indietro e movimenti controllati.", "aTempo": false}, {"id": "plank", "nome": "Plank", "slot": "core", "gruppo": "Core", "attrezzatura": "corpoLibero", "descrizione": "In appoggio sugli avambracci e sulle punte dei piedi, tieni il corpo in linea come una tavola.", "consiglio": "Addome e glutei contratti, non far cadere il bacino. Meglio 30 secondi fatti bene che 60 fatti male.", "aTempo": true}, {"id": "crunch", "nome": "Crunch a terra", "slot": "core", "gruppo": "Core", "attrezzatura": "corpoLibero", "descrizione": "Sdraiato sulla schiena con le ginocchia piegate, solleva le spalle da terra contraendo l'addome e scendi lentamente.", "consiglio": "Mani vicino alle tempie, non tirare il collo.", "aTempo": false}, {"id": "dead_bug", "nome": "Dead bug", "slot": "core", "gruppo": "Core", "attrezzatura": "corpoLibero", "descrizione": "Sdraiato sulla schiena con braccia verso il soffitto e ginocchia piegate a 90 gradi, allunga braccio destro e gamba sinistra, poi cambia lato.", "consiglio": "La schiena resta sempre appoggiata a terra: muoviti lentamente.", "aTempo": false}, {"id": "bird_dog", "nome": "Bird dog", "slot": "core", "gruppo": "Core", "attrezzatura": "corpoLibero", "descrizione": "A quattro zampe, allunga braccio destro e gamba sinistra mantenendo il bacino fermo, trattieni un secondo e cambia lato.", "consiglio": "Schiena piatta e movimento senza oscillazioni.", "aTempo": false}, {"id": "hollow_hold", "nome": "Hollow hold", "slot": "core", "gruppo": "Core", "attrezzatura": "corpoLibero", "descrizione": "Sdraiato sulla schiena, solleva gambe e testa da terra formando una mezzaluna e mantieni la posizione.", "consiglio": "Se la schiena si inarca, alza le ginocchia e accorcia il tempo.", "aTempo": true}];
+const RECIPES = [{"id": "col_porridge", "nome": "Porridge di avena, latte e banana", "momento": "colazione", "ingredienti": [{"nome": "Fiocchi d'avena", "grammi": 60.0, "kcal100": 389.0, "proteine100": 13.0, "carboidrati100": 66.0, "grassi100": 7.0}, {"nome": "Latte parzialmente scremato", "grammi": 200.0, "kcal100": 46.0, "proteine100": 3.3, "carboidrati100": 4.8, "grassi100": 1.6}, {"nome": "Banana", "grammi": 100.0, "kcal100": 89.0, "proteine100": 1.1, "carboidrati100": 23.0, "grassi100": 0.3}, {"nome": "Miele", "grammi": 10.0, "kcal100": 304.0, "proteine100": 0.3, "carboidrati100": 82.0, "grassi100": 0.0}, {"nome": "Noci", "grammi": 10.0, "kcal100": 654.0, "proteine100": 15.0, "carboidrati100": 14.0, "grassi100": 65.0}], "procedimento": ["Metti i fiocchi d'avena e il latte in un pentolino e cuoci a fuoco basso per 4-5 minuti, mescolando.", "Versa il porridge in una ciotola e aggiungi la banana a rondelle.", "Completa con il miele e le noci tritate."], "nota": "Se hai fretta, puoi preparare il porridge anche al microonde per 2 minuti."}, {"id": "col_yogurt_greco", "nome": "Yogurt greco con frutti di bosco e mandorle", "momento": "colazione", "ingredienti": [{"nome": "Yogurt greco magro", "grammi": 170.0, "kcal100": 59.0, "proteine100": 10.0, "carboidrati100": 3.6, "grassi100": 0.4}, {"nome": "Frutti di bosco", "grammi": 100.0, "kcal100": 57.0, "proteine100": 0.7, "carboidrati100": 14.0, "grassi100": 0.3}, {"nome": "Mandorle", "grammi": 20.0, "kcal100": 579.0, "proteine100": 21.0, "carboidrati100": 22.0, "grassi100": 50.0}, {"nome": "Pane integrale", "grammi": 60.0, "kcal100": 247.0, "proteine100": 8.0, "carboidrati100": 45.0, "grassi100": 3.0}, {"nome": "Marmellata", "grammi": 20.0, "kcal100": 250.0, "proteine100": 0.4, "carboidrati100": 62.0, "grassi100": 0.0}], "procedimento": ["Versa lo yogurt greco in una ciotola e aggiungi i frutti di bosco.", "Trita le mandorle e cospargile sopra.", "Tosta il pane integrale e spalmaci la marmellata."], "nota": "Puoi usare frutti di bosco freschi o surgelati."}, {"id": "col_toast_uova", "nome": "Toast integrale con uova strapazzate", "momento": "colazione", "ingredienti": [{"nome": "Pane integrale", "grammi": 80.0, "kcal100": 247.0, "proteine100": 8.0, "carboidrati100": 45.0, "grassi100": 3.0}, {"nome": "Uova", "grammi": 110.0, "kcal100": 143.0, "proteine100": 12.6, "carboidrati100": 0.7, "grassi100": 9.5}, {"nome": "Spremuta d'arancia", "grammi": 200.0, "kcal100": 45.0, "proteine100": 0.7, "carboidrati100": 10.4, "grassi100": 0.2}, {"nome": "Olio extravergine d'oliva", "grammi": 5.0, "kcal100": 884.0, "proteine100": 0.0, "carboidrati100": 0.0, "grassi100": 100.0}], "procedimento": ["Sbatti le uova con un pizzico di sale.", "Scalda l'olio in una padella antiaderente e cuoci le uova mescolando finché sono strapazzate.", "Tosta il pane e servilo con le uova e la spremuta d'arancia fresca."], "nota": null}, {"id": "col_pancake", "nome": "Pancake di avena e banana", "momento": "colazione", "ingredienti": [{"nome": "Fiocchi d'avena", "grammi": 50.0, "kcal100": 389.0, "proteine100": 13.0, "carboidrati100": 66.0, "grassi100": 7.0}, {"nome": "Banana", "grammi": 100.0, "kcal100": 89.0, "proteine100": 1.1, "carboidrati100": 23.0, "grassi100": 0.3}, {"nome": "Uovo", "grammi": 55.0, "kcal100": 143.0, "proteine100": 12.6, "carboidrati100": 0.7, "grassi100": 9.5}, {"nome": "Latte parzialmente scremato", "grammi": 50.0, "kcal100": 46.0, "proteine100": 3.3, "carboidrati100": 4.8, "grassi100": 1.6}, {"nome": "Yogurt bianco", "grammi": 100.0, "kcal100": 66.0, "proteine100": 3.5, "carboidrati100": 4.7, "grassi100": 3.5}, {"nome": "Miele", "grammi": 10.0, "kcal100": 304.0, "proteine100": 0.3, "carboidrati100": 82.0, "grassi100": 0.0}], "procedimento": ["Frulla i fiocchi d'avena, la banana, l'uovo e il latte fino a ottenere una pastella.", "Cuoci in padella antiaderente dei piccoli pancake, circa 2 minuti per lato.", "Impila i pancake e servili con lo yogurt e un filo di miele."], "nota": "Sono ottimi anche preparati la sera prima e scaldati la mattina."}, {"id": "mer_yogurt_frutta", "nome": "Yogurt, mela e mandorle", "momento": "merenda", "ingredienti": [{"nome": "Yogurt bianco intero", "grammi": 125.0, "kcal100": 66.0, "proteine100": 3.5, "carboidrati100": 4.7, "grassi100": 3.5}, {"nome": "Mela", "grammi": 150.0, "kcal100": 52.0, "proteine100": 0.3, "carboidrati100": 14.0, "grassi100": 0.2}, {"nome": "Mandorle", "grammi": 15.0, "kcal100": 579.0, "proteine100": 21.0, "carboidrati100": 22.0, "grassi100": 50.0}], "procedimento": ["Lava la mela e tagliala a spicchi.", "Servila con lo yogurt e le mandorle."], "nota": "Perfetta da portare a scuola in un contenitore."}, {"id": "mer_pane_bresaola", "nome": "Panino con bresaola e rucola", "momento": "merenda", "ingredienti": [{"nome": "Pane integrale", "grammi": 50.0, "kcal100": 247.0, "proteine100": 8.0, "carboidrati100": 45.0, "grassi100": 3.0}, {"nome": "Bresaola", "grammi": 50.0, "kcal100": 151.0, "proteine100": 32.0, "carboidrati100": 0.5, "grassi100": 2.0}, {"nome": "Rucola", "grammi": 20.0, "kcal100": 25.0, "proteine100": 2.6, "carboidrati100": 3.7, "grassi100": 0.7}, {"nome": "Grana", "grammi": 10.0, "kcal100": 392.0, "proteine100": 33.0, "carboidrati100": 0.0, "grassi100": 28.0}], "procedimento": ["Taglia il panino a metà.", "Farcisci con la bresaola, la rucola e le scaglie di grana."], "nota": null}, {"id": "mer_frullato", "nome": "Frullato di banana e arachidi", "momento": "merenda", "ingredienti": [{"nome": "Latte parzialmente scremato", "grammi": 200.0, "kcal100": 46.0, "proteine100": 3.3, "carboidrati100": 4.8, "grassi100": 1.6}, {"nome": "Banana", "grammi": 100.0, "kcal100": 89.0, "proteine100": 1.1, "carboidrati100": 23.0, "grassi100": 0.3}, {"nome": "Burro di arachidi", "grammi": 15.0, "kcal100": 588.0, "proteine100": 25.0, "carboidrati100": 20.0, "grassi100": 50.0}, {"nome": "Cacao amaro in polvere", "grammi": 5.0, "kcal100": 228.0, "proteine100": 20.0, "carboidrati100": 58.0, "grassi100": 14.0}], "procedimento": ["Metti tutti gli ingredienti nel frullatore.", "Frulla fino a ottenere un composto liscio e cremoso."], "nota": "Ottimo dopo l'allenamento."}, {"id": "mer_panino_mozzarella", "nome": "Panino con mozzarella e pomodorini", "momento": "merenda", "ingredienti": [{"nome": "Pane integrale", "grammi": 50.0, "kcal100": 247.0, "proteine100": 8.0, "carboidrati100": 45.0, "grassi100": 3.0}, {"nome": "Mozzarella", "grammi": 50.0, "kcal100": 250.0, "proteine100": 18.0, "carboidrati100": 1.0, "grassi100": 19.0}, {"nome": "Pomodorini", "grammi": 100.0, "kcal100": 18.0, "proteine100": 0.9, "carboidrati100": 3.9, "grassi100": 0.2}], "procedimento": ["Taglia la mozzarella a fette e i pomodorini a metà.", "Farcisci il panino e condisci con un filo d'olio e origano."], "nota": null}, {"id": "pra_riso_pollo", "nome": "Riso con pollo e zucchine", "momento": "pranzo", "ingredienti": [{"nome": "Riso", "grammi": 80.0, "kcal100": 353.0, "proteine100": 7.5, "carboidrati100": 78.0, "grassi100": 1.0}, {"nome": "Petto di pollo", "grammi": 150.0, "kcal100": 110.0, "proteine100": 23.0, "carboidrati100": 0.0, "grassi100": 1.6}, {"nome": "Zucchine", "grammi": 150.0, "kcal100": 17.0, "proteine100": 1.2, "carboidrati100": 3.1, "grassi100": 0.3}, {"nome": "Olio extravergine d'oliva", "grammi": 10.0, "kcal100": 884.0, "proteine100": 0.0, "carboidrati100": 0.0, "grassi100": 100.0}, {"nome": "Grana", "grammi": 10.0, "kcal100": 392.0, "proteine100": 33.0, "carboidrati100": 0.0, "grassi100": 28.0}], "procedimento": ["Cuoci il riso in acqua leggermente salata per il tempo indicato sulla confezione.", "Taglia il pollo a cubetti e le zucchine a rondelle; cuoci il pollo in padella con metà dell'olio.", "Aggiungi le zucchine, unisci il riso scolato e manteca con il grana e il resto dell'olio."], "nota": "Puoi sostituire il riso con la pasta o con il farro."}, {"id": "pra_pasta_tonno", "nome": "Pasta al pomodoro e tonno", "momento": "pranzo", "ingredienti": [{"nome": "Pasta di semola", "grammi": 100.0, "kcal100": 356.0, "proteine100": 12.0, "carboidrati100": 73.0, "grassi100": 1.5}, {"nome": "Passata di pomodoro", "grammi": 150.0, "kcal100": 29.0, "proteine100": 1.5, "carboidrati100": 4.8, "grassi100": 0.3}, {"nome": "Tonno al naturale sgocciolato", "grammi": 80.0, "kcal100": 116.0, "proteine100": 26.0, "carboidrati100": 0.0, "grassi100": 1.0}, {"nome": "Olio extravergine d'oliva", "grammi": 10.0, "kcal100": 884.0, "proteine100": 0.0, "carboidrati100": 0.0, "grassi100": 100.0}, {"nome": "Grana", "grammi": 10.0, "kcal100": 392.0, "proteine100": 33.0, "carboidrati100": 0.0, "grassi100": 28.0}], "procedimento": ["Metti la pasta a cuocere in acqua salata.", "In una padella scalda l'olio, aggiungi la passata e cuoci 5 minuti; unisci il tonno sgocciolato.", "Scola la pasta, condiscila con il sugo e completa con il grana."], "nota": null}, {"id": "pra_panino_crudo", "nome": "Panino con prosciutto crudo, mozzarella e insalata", "momento": "pranzo", "ingredienti": [{"nome": "Pane integrale", "grammi": 100.0, "kcal100": 247.0, "proteine100": 8.0, "carboidrati100": 45.0, "grassi100": 3.0}, {"nome": "Prosciutto crudo sgrassato", "grammi": 70.0, "kcal100": 224.0, "proteine100": 26.0, "carboidrati100": 0.0, "grassi100": 13.0}, {"nome": "Mozzarella", "grammi": 50.0, "kcal100": 250.0, "proteine100": 18.0, "carboidrati100": 1.0, "grassi100": 19.0}, {"nome": "Insalata", "grammi": 80.0, "kcal100": 15.0, "proteine100": 1.2, "carboidrati100": 2.2, "grassi100": 0.2}, {"nome": "Olio extravergine d'oliva", "grammi": 5.0, "kcal100": 884.0, "proteine100": 0.0, "carboidrati100": 0.0, "grassi100": 100.0}], "procedimento": ["Taglia il panino e farciscilo con l'insalata condita con l'olio.", "Aggiungi la mozzarella a fette e il prosciutto crudo.", "Chiudi il panino e, se puoi, scaldalo un minuto in padella."], "nota": "Ideale quando hai poco tempo per cucinare."}, {"id": "cen_salmone", "nome": "Salmone al forno con patate", "momento": "cena", "ingredienti": [{"nome": "Salmone", "grammi": 150.0, "kcal100": 208.0, "proteine100": 20.0, "carboidrati100": 0.0, "grassi100": 13.0}, {"nome": "Patate", "grammi": 200.0, "kcal100": 77.0, "proteine100": 2.0, "carboidrati100": 17.0, "grassi100": 0.1}, {"nome": "Broccoli", "grammi": 150.0, "kcal100": 34.0, "proteine100": 2.8, "carboidrati100": 4.0, "grassi100": 0.4}, {"nome": "Olio extravergine d'oliva", "grammi": 10.0, "kcal100": 884.0, "proteine100": 0.0, "carboidrati100": 0.0, "grassi100": 100.0}], "procedimento": ["Taglia le patate a spicchi, condiscile con metà dell'olio e cuocile in forno a 200 °C per 20 minuti.", "Aggiungi il salmone e i broccoli sulla teglia e cuoci altri 15 minuti.", "Condisci con il resto dell'olio a crudo e un pizzico di limone."], "nota": "Il salmone è ricco di grassi buoni per la crescita."}, {"id": "cen_frittata", "nome": "Frittata di zucchine con pane e pomodori", "momento": "cena", "ingredienti": [{"nome": "Uova", "grammi": 110.0, "kcal100": 143.0, "proteine100": 12.6, "carboidrati100": 0.7, "grassi100": 9.5}, {"nome": "Zucchine", "grammi": 150.0, "kcal100": 17.0, "proteine100": 1.2, "carboidrati100": 3.1, "grassi100": 0.3}, {"nome": "Grana", "grammi": 15.0, "kcal100": 392.0, "proteine100": 33.0, "carboidrati100": 0.0, "grassi100": 28.0}, {"nome": "Olio extravergine d'oliva", "grammi": 10.0, "kcal100": 884.0, "proteine100": 0.0, "carboidrati100": 0.0, "grassi100": 100.0}, {"nome": "Pane integrale", "grammi": 60.0, "kcal100": 247.0, "proteine100": 8.0, "carboidrati100": 45.0, "grassi100": 3.0}, {"nome": "Pomodori", "grammi": 100.0, "kcal100": 18.0, "proteine100": 0.9, "carboidrati100": 3.9, "grassi100": 0.2}], "procedimento": ["Taglia le zucchine a rondelle e falle saltare in padella con metà dell'olio per 5 minuti.", "Sbatti le uova con il grana e un pizzico di sale, versale sulle zucchine e cuoci a fuoco medio finché la frittata è rappresa.", "Servi con il pane integrale e l'insalata di pomodori."], "nota": null}, {"id": "cen_tacchino", "nome": "Tacchino alla piastra con patate e insalata", "momento": "cena", "ingredienti": [{"nome": "Fesa di tacchino", "grammi": 150.0, "kcal100": 110.0, "proteine100": 24.0, "carboidrati100": 0.0, "grassi100": 1.5}, {"nome": "Patate", "grammi": 200.0, "kcal100": 77.0, "proteine100": 2.0, "carboidrati100": 17.0, "grassi100": 0.1}, {"nome": "Insalata mista", "grammi": 100.0, "kcal100": 20.0, "proteine100": 1.5, "carboidrati100": 3.0, "grassi100": 0.2}, {"nome": "Pane integrale", "grammi": 50.0, "kcal100": 247.0, "proteine100": 8.0, "carboidrati100": 45.0, "grassi100": 3.0}, {"nome": "Olio extravergine d'oliva", "grammi": 10.0, "kcal100": 884.0, "proteine100": 0.0, "carboidrati100": 0.0, "grassi100": 100.0}], "procedimento": ["Cuoci le patate a vapore o al forno finché sono morbide.", "Griglia la fesa di tacchino su una piastra ben calda per 3-4 minuti per lato.", "Condisci l'insalata con l'olio e servi tutto insieme con il pane."], "nota": null}, {"id": "cen_insalatona_pollo", "nome": "Insalatona con pollo, mais e pane", "momento": "cena", "ingredienti": [{"nome": "Petto di pollo", "grammi": 150.0, "kcal100": 110.0, "proteine100": 23.0, "carboidrati100": 0.0, "grassi100": 1.6}, {"nome": "Insalata", "grammi": 100.0, "kcal100": 15.0, "proteine100": 1.2, "carboidrati100": 2.2, "grassi100": 0.2}, {"nome": "Mais in scatola", "grammi": 50.0, "kcal100": 86.0, "proteine100": 3.2, "carboidrati100": 19.0, "grassi100": 0.9}, {"nome": "Pane integrale", "grammi": 60.0, "kcal100": 247.0, "proteine100": 8.0, "carboidrati100": 45.0, "grassi100": 3.0}, {"nome": "Olio extravergine d'oliva", "grammi": 10.0, "kcal100": 884.0, "proteine100": 0.0, "carboidrati100": 0.0, "grassi100": 100.0}, {"nome": "Grana", "grammi": 10.0, "kcal100": 392.0, "proteine100": 33.0, "carboidrati100": 0.0, "grassi100": 28.0}], "procedimento": ["Cuoci il pollo in padella con un filo dell'olio, taglialo a striscioline.", "Metti l'insalata in una ciotola con il mais e il pollo.", "Condisci con l'olio, aggiungi le scaglie di grana e servi con il pane tostato."], "nota": null}];
+
+// ---------- helpers ----------
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function exById(id) { return EXERCISES.find(e => e.id === id); }
+function recipeById(id) { return RECIPES.find(r => r.id === id); }
+function recipesFor(m) { return RECIPES.filter(r => r.momento === m); }
+function parseNum(s) { return parseFloat(String(s).replace(',', '.')); }
+function pad(n) { return String(n).padStart(2, '0'); }
+function todayKey() { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+function displayDate(key) {
+  const parts = key.split('-').map(Number);
+  const d = new Date(parts[0], parts[1] - 1, parts[2]);
+  return new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'long', year: 'numeric' }).format(d);
+}
+function fmtKg(kg) { return Number(kg).toFixed(1).replace('.', ','); }
+
+// ---------- dati nutrizionali ricette ----------
+function rKcal(r) { return r.ingredienti.reduce((s, i) => s + i.kcal100 * i.grammi / 100, 0); }
+function rProt(r) { return r.ingredienti.reduce((s, i) => s + i.proteine100 * i.grammi / 100, 0); }
+function rCarb(r) { return r.ingredienti.reduce((s, i) => s + i.carboidrati100 * i.grammi / 100, 0); }
+function rFat(r)  { return r.ingredienti.reduce((s, i) => s + i.grassi100 * i.grammi / 100, 0); }
+function grammiScalati(i, f) { const v = i.grammi * f; if (v <= 2.5) return 0; return Math.max(5, Math.round(v / 5) * 5); }
+
+// ---------- generatore allenamento (stessa logica dell'app Swift) ----------
+const COMPOUND = new Set(['squat', 'hinge', 'affondi', 'forzaPetto', 'dorsoVerticale', 'dorsoOrizzontale', 'spalle']);
+const WARMUP = ['5 minuti di cyclette o camminata veloce', '10 rotazioni delle spalle e cerchi con le braccia', '10 squat a corpo libero', '10 piegamenti sulle ginocchia (o al tavolo)'];
+const COOLDOWN = ['3 minuti di camminata tranquilla', 'Allungamento di 30 secondi per ogni gruppo muscolare allenato', '5 respiri profondi per rilassare i muscoli'];
+
+function attInclude(avail, req) {
+  if (avail === 'palestra') return true;
+  if (avail === 'manubri') return req === 'manubri' || req === 'corpoLibero';
+  return req === 'corpoLibero';
+}
+
+function templatesFor(g) {
+  if (g === 4) return [
+    { nome: 'Giorno 1 · Parte alta A', focus: 'Petto, schiena, spalle e braccia', slots: ['forzaPetto', 'dorsoVerticale', 'spalle', 'bicipiti', 'tricipiti'] },
+    { nome: 'Giorno 2 · Parte bassa A', focus: 'Gambe, glutei e core', slots: ['squat', 'hinge', 'core'] },
+    { nome: 'Giorno 3 · Parte alta B', focus: 'Schiena, petto, spalle e braccia', slots: ['forzaPetto', 'dorsoOrizzontale', 'spalleLaterali', 'bicipiti', 'tricipiti', 'core'] },
+    { nome: 'Giorno 4 · Parte bassa B', focus: 'Gambe, glutei e core', slots: ['affondi', 'hinge', 'core'] }
+  ];
+  if (g === 5) return [
+    { nome: 'Giorno 1 · Spinta', focus: 'Petto, spalle e tricipiti', slots: ['forzaPetto', 'spalle', 'tricipiti', 'core'] },
+    { nome: 'Giorno 2 · Tirata', focus: 'Schiena, bicipiti e core', slots: ['dorsoVerticale', 'dorsoOrizzontale', 'bicipiti', 'core'] },
+    { nome: 'Giorno 3 · Gambe', focus: 'Gambe, glutei e core', slots: ['squat', 'hinge', 'affondi', 'core'] },
+    { nome: 'Giorno 4 · Parte alta', focus: 'Petto, schiena, spalle e braccia', slots: ['forzaPetto', 'dorsoOrizzontale', 'spalleLaterali', 'bicipiti', 'tricipiti'] },
+    { nome: 'Giorno 5 · Richiamo gambe e core', focus: 'Gambe, glutei e core', slots: ['hinge', 'affondi', 'core'] }
+  ];
+  return [
+    { nome: 'Giorno 1 · Total Body A', focus: 'Tutto il corpo', slots: ['squat', 'forzaPetto', 'dorsoOrizzontale', 'spalle', 'core'] },
+    { nome: 'Giorno 2 · Total Body B', focus: 'Tutto il corpo', slots: ['hinge', 'forzaPetto', 'dorsoVerticale', 'bicipiti', 'tricipiti', 'core'] },
+    { nome: 'Giorno 3 · Total Body C', focus: 'Tutto il corpo', slots: ['affondi', 'forzaPetto', 'dorsoOrizzontale', 'spalle', 'core'] }
+  ];
+}
+
+function parametri(ex, p) {
+  if (ex.slot === 'core') return { serie: 3, rip: ex.aTempo ? '30-45 sec' : '12-15', rec: 45 };
+  const comp = COMPOUND.has(ex.slot);
+  const inter = p.livello === 'intermedio';
+  if (p.obiettivo === 'forza') {
+    if (comp) return inter ? { serie: 4, rip: '5-6', rec: 120 } : { serie: 3, rip: '6-8', rec: 120 };
+    return { serie: 3, rip: '8-10', rec: 90 };
+  }
+  if (p.obiettivo === 'massa') {
+    if (comp) return { serie: inter ? 4 : 3, rip: '8-10', rec: 90 };
+    return { serie: inter ? 4 : 3, rip: '10-12', rec: 75 };
+  }
+  if (comp) return inter ? { serie: 3, rip: '12-15', rec: 60 } : { serie: 3, rip: '10-12', rec: 60 };
+  return { serie: 3, rip: '12-15', rec: 60 };
+}
+
+function generaAllenamento(p) {
+  const tpl = templatesFor(p.giorni);
+  const occ = {};
+  const giorni = [];
+  tpl.forEach((t, gi) => {
+    const esercizi = [];
+    t.slots.forEach(slot => {
+      let cand = EXERCISES.filter(e => e.slot === slot && attInclude(p.attrezzatura, e.attrezzatura));
+      if (!cand.length) return;
+      if (p.livello === 'intermedio' && cand.length > 1) {
+        const f = cand.filter(e => e.id !== 'piegamenti_ginocchia');
+        if (f.length) cand = f;
+      }
+      const o = occ[slot] || 0;
+      occ[slot] = o + 1;
+      const ex = cand[o % cand.length];
+      const pr = parametri(ex, p);
+      esercizi.push({ id: 'g' + gi + '-' + ex.id + '-' + o, exerciseId: ex.id, serie: pr.serie, ripetizioni: pr.rip, recuperoSecondi: pr.rec });
+    });
+    giorni.push({ id: 'day-' + gi, nome: t.nome, focus: t.focus, riscaldamento: WARMUP, esercizi: esercizi, defaticamento: COOLDOWN });
+  });
+  return { giorni: giorni };
+}
+
+// ---------- generatore dieta ----------
+function targets(p) {
+  const base = 10 * p.pesoKg + 6.25 * p.altezzaCm - 5 * p.eta;
+  const bmr = p.sesso === 'maschio' ? base + 5 : base - 161;
+  const f = p.giorni === 3 ? 1.50 : p.giorni === 4 ? 1.55 : 1.60;
+  const mantenimento = bmr * f;
+  const agg = p.obiettivo === 'massa' ? 250 : p.obiettivo === 'forza' ? 150 : 0;
+  const minimo = Math.max(bmr * 1.3, p.eta < 18 ? 1600 : 1400);
+  const calorie = Math.round(Math.max(minimo, mantenimento + agg) / 50) * 50;
+  const proteine = Math.round(p.pesoKg * 1.7);
+  const grassi = Math.round(Math.max(p.pesoKg * 0.9, calorie * 0.25 / 9));
+  const carboidrati = Math.round(Math.max(0, (calorie - proteine * 4 - grassi * 9) / 4));
+  return { calorie: calorie, proteine: proteine, carboidrati: carboidrati, grassi: grassi };
+}
+
+const MEAL_SLOTS = [
+  { et: 'Colazione', momento: 'colazione', fraz: 0.25, extra: 0 },
+  { et: 'Merenda (mattina)', momento: 'merenda', fraz: 0.10, extra: 0 },
+  { et: 'Pranzo', momento: 'pranzo', fraz: 0.30, extra: 0 },
+  { et: 'Merenda (pomeriggio)', momento: 'merenda', fraz: 0.10, extra: 1 },
+  { et: 'Cena', momento: 'cena', fraz: 0.25, extra: 0 }
+];
+
+function generaDieta(p, rot) {
+  const t = targets(p);
+  const pasti = [];
+  MEAL_SLOTS.forEach((s, idx) => {
+    const cand = recipesFor(s.momento);
+    if (!cand.length) return;
+    const pos = ((rot + s.extra + idx) % cand.length + cand.length) % cand.length;
+    const r = cand[pos];
+    const target = t.calorie * s.fraz;
+    pasti.push({ id: 'pasto-' + idx, etichetta: s.et, recipeId: r.id, fattore: target / Math.max(rKcal(r), 1) });
+  });
+  return { obiettivoCalorico: t.calorie, proteineG: t.proteine, carboidratiG: t.carboidrati, grassiG: t.grassi, pasti: pasti };
+}
+
+// ---------- stato ----------
+function freshState() { return { profile: null, plan: null, diet: null, rot: 0, completati: [], pesi: [], tab: 'oggi', view: null }; }
+let state = freshState();
+let draft = { nome: '', eta: 14, sesso: 'maschio', peso: '', altezza: '', livello: 'principiante', obiettivo: 'massa', giorni: 3, attrezzatura: 'palestra' };
+let toastTimer = null;
+let confermaReset = false;
+
+function save() {
+  try {
+    localStorage.setItem('pt_preview', JSON.stringify({
+      profile: state.profile, plan: state.plan, diet: state.diet, rot: state.rot,
+      completati: state.completati, pesi: state.pesi
+    }));
+  } catch (e) {}
+}
+function load() {
+  try {
+    const raw = localStorage.getItem('pt_preview');
+    if (!raw) return;
+    const d = JSON.parse(raw);
+    if (d && d.profile && d.plan && d.diet) {
+      state = Object.assign(freshState(), d);
+      state.view = null;
+    }
+  } catch (e) {}
+}
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
+}
+
+function render(resetScroll) {
+  const sc = document.getElementById('scroller');
+  const prev = resetScroll ? 0 : (sc.scrollTop || 0);
+  const tabbar = document.getElementById('tabbar');
+  if (!state.profile || !state.plan || !state.diet) {
+    tabbar.style.display = 'none';
+    sc.innerHTML = renderOnboarding();
+  } else {
+    tabbar.style.display = 'flex';
+    tabbar.innerHTML = renderTabbar();
+    sc.innerHTML = renderCurrent();
+  }
+  sc.scrollTop = prev;
+}
+
+// ---------- onboarding ----------
+function draftInput(field, value) { draft[field] = value; }
+function draftSet(field, value) { draft[field] = value; render(); }
+function changeEta(delta) { draft.eta = Math.min(70, Math.max(10, draft.eta + delta)); render(); }
+
+function creaPiano() {
+  const nome = draft.nome.trim();
+  const peso = parseNum(draft.peso);
+  const altezza = parseNum(draft.altezza);
+  if (!nome || !(peso >= 30 && peso <= 200) || !(altezza >= 120 && altezza <= 220)) {
+    toast('Compila nome, peso e altezza');
+    return;
+  }
+  const p = {
+    nome: nome, eta: draft.eta, sesso: draft.sesso, pesoKg: peso, altezzaCm: altezza,
+    livello: draft.livello, obiettivo: draft.obiettivo, giorni: draft.giorni, attrezzatura: draft.attrezzatura
+  };
+  state.profile = p;
+  state.plan = generaAllenamento(p);
+  state.rot = 0;
+  state.diet = generaDieta(p, 0);
+  state.completati = [];
+  state.pesi = [];
+  state.tab = 'oggi';
+  state.view = null;
+  confermaReset = false;
+  save();
+  render(true);
+}
+
+function renderOnboarding() {
+  const d = draft;
+  const obiettivi = [
+    ['massa', '🏋️', 'Massa muscolare', 'Più muscoli e peso sano: esercizi 8-12 ripetizioni con carichi moderati e un piccolo extra di calorie.'],
+    ['forza', '💪', 'Forza', 'Diventare più forte: serie da 5-8 ripetizioni con carichi controllati e recuperi più lunghi.'],
+    ['tonicita', '❤️', 'Forma e tonicità', 'Muoversi bene e sentirsi in forma: più ripetizioni, recuperi brevi, calorie di mantenimento.']
+  ];
+  const attrezz = [['palestra', '🏢', 'Palestra completa'], ['manubri', '🏋️', 'Manubri a casa'], ['corpoLibero', '🚶', 'Solo corpo libero']];
+  const obHtml = obiettivi.map(o => `<button class="choice ${d.obiettivo === o[0] ? 'sel' : ''}" onclick="draftSet('obiettivo','${o[0]}')"><span style="font-size:20px">${o[1]}</span><span><span class="tt" style="display:block">${o[2]}</span><span class="st">${o[3]}</span></span></button>`).join('');
+  const attHtml = attrezz.map(a => `<button class="choice ${d.attrezzatura === a[0] ? 'sel' : ''}" onclick="draftSet('attrezzatura','${a[0]}')"><span style="font-size:20px">${a[1]}</span><span class="tt">${a[2]}</span></button>`).join('');
+  return `<div class="page">
+    <div style="font-size:38px">🏋️</div>
+    <div class="navtitle" style="font-size:26px;margin-top:0">Personal Trainer</div>
+    <div class="sub" style="margin-bottom:12px">Ciao! Inserisci i tuoi dati e ti prepariamo il piano settimanale in palestra e il piano alimentare con le ricette.</div>
+
+    <div class="card">
+      <h3 class="cardtitle">I tuoi dati</h3>
+      <div class="cap">Nome</div>
+      <input class="field" id="campoNome" value="${esc(d.nome)}" placeholder="Il tuo nome" oninput="draftInput('nome', this.value)">
+      <div class="row" style="margin-top:10px">
+        <span style="font-size:15px">Età: <b>${d.eta} anni</b></span>
+        <span>
+          <button class="btn bordered" style="display:inline-block;width:38px;padding:6px;margin:0" onclick="changeEta(-1)" aria-label="Diminuisci età">−</button>
+          <button class="btn bordered" style="display:inline-block;width:38px;padding:6px;margin:0 0 0 4px" onclick="changeEta(1)" aria-label="Aumenta età">+</button>
+        </span>
+      </div>
+      <div class="cap" style="margin-top:10px">Sesso</div>
+      <div class="seg">
+        <button class="${d.sesso === 'maschio' ? 'on' : ''}" onclick="draftSet('sesso','maschio')">Maschio</button>
+        <button class="${d.sesso === 'femmina' ? 'on' : ''}" onclick="draftSet('sesso','femmina')">Femmina</button>
+      </div>
+      <div style="display:flex;gap:10px;margin-top:10px">
+        <div style="flex:1;min-width:0"><div class="cap">Peso (kg)</div><input class="field" id="campoPeso" inputmode="decimal" value="${esc(d.peso)}" placeholder="es. 55" oninput="draftInput('peso', this.value)"></div>
+        <div style="flex:1;min-width:0"><div class="cap">Altezza (cm)</div><input class="field" id="campoAltezza" inputmode="decimal" value="${esc(d.altezza)}" placeholder="es. 165" oninput="draftInput('altezza', this.value)"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 class="cardtitle">Qual è il tuo obiettivo?</h3>
+      ${obHtml}
+    </div>
+
+    <div class="card">
+      <h3 class="cardtitle">Allenamento</h3>
+      <div class="cap">Esperienza</div>
+      <div class="seg">
+        <button class="${d.livello === 'principiante' ? 'on' : ''}" onclick="draftSet('livello','principiante')">Principiante</button>
+        <button class="${d.livello === 'intermedio' ? 'on' : ''}" onclick="draftSet('livello','intermedio')">Intermedio</button>
+      </div>
+      <div class="cap" style="margin-top:10px">Giorni a settimana</div>
+      <div class="seg">
+        ${[3, 4, 5].map(g => `<button class="${d.giorni === g ? 'on' : ''}" onclick="draftSet('giorni',${g})">${g} giorni</button>`).join('')}
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 class="cardtitle">Dove ti alleni?</h3>
+      ${attHtml}
+    </div>
+
+    <div class="card">
+      <h3 class="cardtitle">ℹ️ Da sapere</h3>
+      <div class="sub" style="font-size:12.5px">A 14 anni si costruisce la tecnica: carichi leggeri, movimenti controllati e nessuna fretta. Fai vedere il piano di allenamento a un istruttore e quello alimentare a un medico o a un nutrizionista, insieme ai tuoi genitori. Non metterti mai a dieta da solo.</div>
+    </div>
+
+    <button class="btn primary" onclick="creaPiano()">✨ Crea il mio piano</button>
+  </div>`;
+}
+
+// ---------- navigazione ----------
+const TABS = [['oggi', '📅', 'Oggi'], ['allenamento', '🏋️', 'Allenamento'], ['dieta', '🍽️', 'Dieta'], ['progressi', '📈', 'Progressi'], ['profilo', '👤', 'Profilo']];
+
+function renderTabbar() {
+  return TABS.map(t => `<button class="tab ${(state.view === null && state.tab === t[0]) ? 'active' : ''}" onclick="setTab('${t[0]}')"><span class="ico">${t[1]}</span>${t[2]}</button>`).join('');
+}
+
+function setTab(tab) { state.tab = tab; state.view = null; confermaReset = false; render(true); }
+function openSession(i) { state.view = { t: 'session', i: i }; render(true); }
+function openRecipe(id, f) { state.view = { t: 'recipe', id: id, f: f }; render(true); }
+function goBack() { state.view = null; confermaReset = false; render(true); }
+
+function renderCurrent() {
+  if (state.view && state.view.t === 'session') return renderSession(state.view.i);
+  if (state.view && state.view.t === 'recipe') return renderRecipe(state.view.id, state.view.f);
+  switch (state.tab) {
+    case 'oggi': return renderOggi();
+    case 'allenamento': return renderAllenamento();
+    case 'dieta': return renderDieta();
+    case 'progressi': return renderProgressi();
+    default: return renderProfilo();
+  }
+}
+
+// ---------- azioni ----------
+function completaAllenamento() {
+  const oggi = todayKey();
+  if (!state.completati.includes(oggi)) state.completati.push(oggi);
+  save();
+  state.view = null;
+  render(true);
+  toast('Allenamento completato! 💪');
+}
+
+function cambiaMenu() {
+  state.rot += 1;
+  state.diet = generaDieta(state.profile, state.rot);
+  save();
+  render(false);
+  toast('Nuovo menu generato');
+}
+
+function rigeneraAllenamento() {
+  state.plan = generaAllenamento(state.profile);
+  save();
+  render(false);
+  toast('Piano di allenamento rigenerato');
+}
+
+function salvaPeso() {
+  const el = document.getElementById('nuovoPeso');
+  const v = parseNum(el.value);
+  if (!(v >= 25 && v <= 250)) { toast('Inserisci un peso valido'); return; }
+  const oggi = todayKey();
+  const idx = state.pesi.findIndex(w => w.data === oggi);
+  if (idx >= 0) state.pesi[idx].peso = v; else state.pesi.push({ data: oggi, peso: v });
+  state.pesi.sort((a, b) => a.data < b.data ? -1 : 1);
+  save();
+  render(false);
+  toast('Peso salvato');
+}
+
+function chiediReset() { confermaReset = true; render(false); }
+function annullaReset() { confermaReset = false; render(false); }
+function ricomincia() {
+  confermaReset = false;
+  state = freshState();
+  draft = { nome: '', eta: 14, sesso: 'maschio', peso: '', altezza: '', livello: 'principiante', obiettivo: 'massa', giorni: 3, attrezzatura: 'palestra' };
+  try { localStorage.removeItem('pt_preview'); } catch (e) {}
+  render(true);
+}
+
+// ---------- viste ----------
+function statsHtml(kcal, prot, carb, grassi) {
+  return `<div class="stats">
+    <div class="stat"><div class="v" style="color:var(--kcal)">${kcal}</div><div class="t">kcal</div></div>
+    <div class="stat"><div class="v" style="color:var(--prot)">${prot} g</div><div class="t">proteine</div></div>
+    <div class="stat"><div class="v" style="color:var(--carb)">${carb} g</div><div class="t">carboidrati</div></div>
+    <div class="stat"><div class="v" style="color:var(--fat)">${grassi} g</div><div class="t">grassi</div></div>
+  </div>`;
+}
+
+function renderOggi() {
+  const p = state.profile;
+  const oggi = todayKey();
+  const fatto = state.completati.includes(oggi);
+  const giorni = state.plan.giorni;
+  const idx = state.completati.length % giorni.length;
+  const giorno = giorni[idx];
+  const dateStr = new Intl.DateTimeFormat('it-IT', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
+  let workout;
+  if (fatto) {
+    workout = `<div class="green" style="font-weight:700">✅ Allenamento di oggi completato!</div>
+      <div class="sub" style="margin-top:6px">Prossimo allenamento: <b>${esc(giorno.nome)}</b></div>`;
+  } else {
+    workout = `<div class="uppercase" style="color:var(--muted)">Allenamento di oggi</div>
+      <div style="font-size:20px;font-weight:800;margin-top:2px">${esc(giorno.nome)}</div>
+      <div class="sub">${esc(giorno.focus)}</div>
+      <div class="chips"><span class="chip">📋 ${giorno.esercizi.length} esercizi</span></div>
+      <button class="btn primary" onclick="openSession(${idx})">▶ Inizia allenamento</button>`;
+  }
+  const d = state.diet;
+  const pasti = d.pasti.map(pasto => {
+    const r = recipeById(pasto.recipeId);
+    return `<div class="mealrow" onclick="openRecipe('${r.id}',${pasto.fattore})">
+      <div style="flex:1;min-width:0"><div class="cap">${esc(pasto.etichetta)}</div><div style="font-size:14px;font-weight:600">${esc(r.nome)}</div></div>
+      <div class="cap" style="font-weight:700;white-space:nowrap">${Math.round(rKcal(r) * pasto.fattore)} kcal</div><div class="chev">›</div></div>`;
+  }).join('');
+  return `<div class="page">
+    <div class="navtitle">Oggi</div>
+    <div style="margin-bottom:12px">
+      <div style="font-size:22px;font-weight:800">Ciao, ${esc(p.nome)}!</div>
+      <div class="sub">${esc(dateStr.charAt(0).toUpperCase() + dateStr.slice(1))}</div>
+    </div>
+    <div class="card">${workout}</div>
+    <div class="card"><h3 class="cardtitle">Dieta di oggi</h3>
+      ${statsHtml(d.obiettivoCalorico, d.proteineG, d.carboidratiG, d.grassiG)}
+      ${pasti}
+    </div>
+  </div>`;
+}
+
+function renderAllenamento() {
+  const giorni = state.plan.giorni;
+  const idx = state.completati.length % giorni.length;
+  const cards = giorni.map((g, i) => `<div class="card" style="cursor:pointer" onclick="openSession(${i})">
+    <div class="row">
+      <div style="min-width:0">
+        <div style="font-weight:700;font-size:16px">${esc(g.nome)}</div>
+        <div class="sub">${esc(g.focus)}</div>
+        <div class="cap">${g.esercizi.length} esercizi</div>
+      </div>
+      <div class="row" style="gap:6px">${i === idx ? '<span class="badge">Prossimo</span>' : ''}<span class="chev">›</span></div>
+    </div>
+  </div>`).join('');
+  return `<div class="page">
+    <div class="navtitle">Allenamento</div>
+    <div class="sub" style="margin-bottom:10px">${giorni.length} allenamenti a settimana · ${state.completati.length} completati in totale</div>
+    ${cards}
+    <div class="cap" style="margin-top:4px">I giorni si susseguono nell'ordine: quando segni un allenamento come completato, il successivo diventa il prossimo.</div>
+  </div>`;
+}
+
+function renderSession(i) {
+  const g = state.plan.giorni[i];
+  const fatto = state.completati.includes(todayKey());
+  const warm = `<div class="card"><h3 class="cardtitle">🔥 Riscaldamento</h3>${g.riscaldamento.map((v, k) => `<div class="step"><span class="cap" style="font-weight:600">${k + 1}.</span><span style="font-size:14px">${esc(v)}</span></div>`).join('')}</div>`;
+  const exs = g.esercizi.map(pe => {
+    const ex = exById(pe.exerciseId);
+    if (!ex) return '';
+    const attLabel = { palestra: 'Palestra completa', manubri: 'Manubri a casa', corpoLibero: 'Solo corpo libero' }[ex.attrezzatura];
+    const ico = { palestra: '🏢', manubri: '🏋️', corpoLibero: '🚶' }[ex.attrezzatura];
+    return `<div class="card">
+      <div style="font-weight:800;font-size:16px">${esc(ex.nome)}</div>
+      <div class="chips"><span class="chip">${esc(ex.gruppo)}</span><span class="chip">${ico} ${attLabel}</span></div>
+      <div class="info3">
+        <div><div class="v">${pe.serie}</div><div class="t">Serie</div></div>
+        <div><div class="v">${esc(pe.ripetizioni)}</div><div class="t">${ex.aTempo ? 'Durata' : 'Ripetizioni'}</div></div>
+        <div><div class="v">${pe.recuperoSecondi} sec</div><div class="t">Recupero</div></div>
+      </div>
+      <div class="sub" style="margin:6px 0">${esc(ex.descrizione)}</div>
+      <div class="cap">💡 ${esc(ex.consiglio)}</div>
+    </div>`;
+  }).join('');
+  const cool = `<div class="card"><h3 class="cardtitle">🌬️ Defaticamento</h3>${g.defaticamento.map((v, k) => `<div class="step"><span class="cap" style="font-weight:600">${k + 1}.</span><span style="font-size:14px">${esc(v)}</span></div>`).join('')}</div>`;
+  const btn = fatto
+    ? `<div class="card" style="text-align:center;color:var(--green);font-weight:700">✅ Allenamento di oggi già completato</div>`
+    : `<button class="btn primary" onclick="completaAllenamento()">✓ Segna come completato</button>`;
+  return `<div class="backbar"><button class="backbtn" onclick="goBack()">‹ Indietro</button></div>
+    <div class="page" style="padding-top:4px">
+      <div style="font-size:22px;font-weight:800">${esc(g.nome)}</div>
+      <div class="sub" style="margin-bottom:10px">${esc(g.focus)}</div>
+      ${warm}
+      <div style="font-weight:800;font-size:17px;margin:6px 0 8px">Esercizi</div>
+      ${exs}
+      ${cool}
+      ${btn}
+    </div>`;
+}
+
+function renderDieta() {
+  const d = state.diet;
+  const cards = d.pasti.map(pasto => {
+    const r = recipeById(pasto.recipeId);
+    return `<div class="card" style="cursor:pointer" onclick="openRecipe('${r.id}',${pasto.fattore})">
+      <div class="uppercase" style="color:var(--accent-strong)">${esc(pasto.etichetta)}</div>
+      <div style="font-weight:700;font-size:16px;margin:3px 0">${esc(r.nome)}</div>
+      <div class="cap">Circa ${Math.round(rKcal(r) * pasto.fattore)} kcal · tocca per la ricetta</div>
+    </div>`;
+  }).join('');
+  return `<div class="page">
+    <div class="navtitle">Dieta</div>
+    <div class="card"><h3 class="cardtitle">Obiettivo giornaliero</h3>
+      ${statsHtml(d.obiettivoCalorico, d.proteineG, d.carboidratiG, d.grassiG)}
+      <div class="cap">25% colazione, 10% merenda, 30% pranzo, 10% merenda, 25% cena.</div>
+    </div>
+    <div style="font-weight:800;margin:2px 0 8px">I tuoi pasti di oggi</div>
+    ${cards}
+    <button class="btn bordered" onclick="cambiaMenu()">🔄 Cambia menu</button>
+    <div class="card" style="margin-top:12px"><h3 class="cardtitle">ℹ️ Da sapere</h3>
+      <div class="sub" style="font-size:12.5px">Le porzioni sono calcolate in base al tuo obiettivo. Per un ragazzo in crescita la dieta deve essere varia e mai restrittiva: fai vedere questo piano a un medico o a un nutrizionista, insieme ai tuoi genitori.</div>
+    </div>
+  </div>`;
+}
+
+function renderRecipe(id, f) {
+  const r = recipeById(id);
+  const nomeMomento = r.momento.charAt(0).toUpperCase() + r.momento.slice(1);
+  const ing = r.ingredienti.map(i => {
+    const g = grammiScalati(i, f);
+    if (g <= 0) return '';
+    return `<div class="row" style="padding:4px 0"><span style="font-size:14px">${esc(i.nome)}</span><span class="sub" style="font-weight:700">${g} g</span></div>`;
+  }).join('');
+  const proc = r.procedimento.map((p, k) => `<div class="step"><span class="num">${k + 1}</span><span style="font-size:14px">${esc(p)}</span></div>`).join('');
+  return `<div class="backbar"><button class="backbtn" onclick="goBack()">‹ Indietro</button></div>
+  <div class="page" style="padding-top:4px">
+    <div class="card">
+      <div class="uppercase" style="color:var(--accent-strong)">${esc(nomeMomento)}</div>
+      <div style="font-size:22px;font-weight:800;margin:2px 0 4px">${esc(r.nome)}</div>
+      ${statsHtml(Math.round(rKcal(r) * f), Math.round(rProt(r) * f), Math.round(rCarb(r) * f), Math.round(rFat(r) * f))}
+      <div class="cap">Porzioni calcolate sul tuo fabbisogno giornaliero.</div>
+    </div>
+    <div class="card"><h3 class="cardtitle">🛒 Ingredienti</h3>${ing}</div>
+    <div class="card"><h3 class="cardtitle">📝 Preparazione</h3>${proc}</div>
+    ${r.nota ? `<div class="cap" style="padding:0 4px">💡 ${esc(r.nota)}</div>` : ''}
+  </div>`;
+}
+
+function renderProgressi() {
+  const p = state.profile;
+  const pesi = state.pesi;
+  const attuale = pesi.length ? pesi[pesi.length - 1].peso : p.pesoKg;
+  const giorni = state.plan.giorni;
+  const next = giorni[state.completati.length % giorni.length];
+  const storico = pesi.slice().reverse().map(w =>
+    `<div class="row" style="padding:4px 0"><span style="font-size:14px">${displayDate(w.data)}</span><span style="font-size:14px;font-weight:700">${fmtKg(w.peso)} kg</span></div>`).join('');
+  const allen = state.completati.slice().sort().reverse().map(d =>
+    `<div class="row" style="padding:4px 0;justify-content:flex-start;gap:8px"><span class="green">✓</span><span style="font-size:14px">${displayDate(d)}</span></div>`).join('');
+  return `<div class="page">
+    <div class="navtitle">Progressi</div>
+    <div class="card"><h3 class="cardtitle">Riepilogo</h3>
+      <div class="stats">
+        <div class="stat"><div class="v accent">${state.completati.length}</div><div class="t">allenamenti fatti</div></div>
+        <div class="stat"><div class="v" style="color:var(--kcal)">${fmtKg(attuale)}</div><div class="t">peso attuale (kg)</div></div>
+        <div class="stat"><div class="v" style="color:var(--carb)">${next.esercizi.length}</div><div class="t">esercizi nel prossimo</div></div>
+      </div>
+    </div>
+    <div class="card"><h3 class="cardtitle">Registra il tuo peso</h3>
+      <div class="row">
+        <input class="field" id="nuovoPeso" inputmode="decimal" placeholder="Es. 55,5" style="margin-top:0">
+        <button class="btn primary" style="width:auto;margin:0;padding:10px 18px" onclick="salvaPeso()">Salva</button>
+      </div>
+      <div class="cap" style="margin-top:6px">Pesati una volta a settimana, sempre alla stessa ora.</div>
+    </div>
+    ${pesi.length ? `<div class="card"><h3 class="cardtitle">Storico peso</h3>${storico}</div>` : ''}
+    <div class="card"><h3 class="cardtitle">Allenamenti completati</h3>
+      ${state.completati.length ? allen : '<div class="sub">Ancora nessun allenamento completato. Quando finisci una sessione, segnala come completata dalla schermata dell\'allenamento.</div>'}
+    </div>
+  </div>`;
+}
+
+function renderProfilo() {
+  const p = state.profile;
+  const d = state.diet;
+  const riga = (t, v) => `<div class="row" style="padding:3px 0"><span class="sub">${t}</span><span style="font-size:14px;font-weight:600">${esc(v)}</span></div>`;
+  const nomeAtt = { palestra: 'Palestra completa', manubri: 'Manubri a casa', corpoLibero: 'Solo corpo libero' };
+  const nomeLiv = { principiante: 'Principiante', intermedio: 'Intermedio' };
+  const nomeOb = { massa: 'Massa muscolare', forza: 'Forza', tonicita: 'Forma e tonicità' };
+  const resetHtml = confermaReset
+    ? `<div class="card" style="border:1px solid var(--line)">
+        <h3 class="cardtitle">Cancellare tutti i dati?</h3>
+        <div class="sub">Profilo, piani, progressi e peso verranno eliminati.</div>
+        <button class="btn" style="background:var(--danger);color:#fff" onclick="ricomincia()">Sì, cancella tutto</button>
+        <button class="btn bordered" onclick="annullaReset()">Annulla</button>
+      </div>`
+    : `<button class="btn bordered danger" onclick="chiediReset()">🗑 Ricomincia da zero</button>`;
+  return `<div class="page">
+    <div class="navtitle">Profilo</div>
+    <div class="card">
+      <div style="font-size:20px;font-weight:800;margin-bottom:4px">${esc(p.nome)}</div>
+      ${riga('Età', p.eta + ' anni')}
+      ${riga('Sesso', p.sesso === 'maschio' ? 'Maschio' : 'Femmina')}
+      ${riga('Peso', fmtKg(p.pesoKg) + ' kg')}
+      ${riga('Altezza', Math.round(p.altezzaCm) + ' cm')}
+      ${riga('Livello', nomeLiv[p.livello])}
+      ${riga('Obiettivo', nomeOb[p.obiettivo])}
+      ${riga('Allenamenti', p.giorni + ' giorni a settimana')}
+      ${riga('Attrezzatura', nomeAtt[p.attrezzatura])}
+    </div>
+    <div class="card"><h3 class="cardtitle">Obiettivo giornaliero</h3>${statsHtml(d.obiettivoCalorico, d.proteineG, d.carboidratiG, d.grassiG)}</div>
+    <div class="card"><h3 class="cardtitle">Rifai i piani</h3>
+      <button class="btn bordered" onclick="rigeneraAllenamento()">🏋️ Rigenera piano di allenamento</button>
+      <button class="btn bordered" onclick="cambiaMenu()">🍽️ Cambia menu alimentare</button>
+    </div>
+    <div class="card"><h3 class="cardtitle">ℹ️ Da sapere</h3>
+      <div class="sub" style="font-size:12.5px">Personal Trainer è un aiuto per iniziare ad allenarsi e mangiare in modo equilibrato. I piani sono stime generate in base ai dati inseriti: non sostituiscono il parere di un medico, di un istruttore qualificato o di un nutrizionista. Fino alla maggiore età fai vedere i piani ai tuoi genitori e a un professionista.</div>
+    </div>
+    ${resetHtml}
+  </div>`;
+}
+
+load();
+render(true);
+</script>
